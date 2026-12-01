@@ -1,0 +1,7 @@
+server:
+  port: 8081
+
+tengence:
+  elasticsearch:
+    uris: ${TENGENCE_ELASTICSEARCH_URIS:https://api.tengence.com/v1/search}
+    api-key: ${TENGENCE_ELASTICSEARCH_API_KEY}
