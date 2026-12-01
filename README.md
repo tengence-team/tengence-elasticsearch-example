@@ -86,7 +86,7 @@ tengence:
 - Bearer API key authentication.
 - The fixed logical index `tengence`.
 - Standard `client.search(request, JsonNode.class)`, including the starter's response normalization.
-- Standard `client.count(request)`, emulated with `_search size=1`.
+- Standard `client.count(request)`, returning the total number of matching documents.
 - Gateway error bodies surfaced as typed `ElasticsearchException` errors.
 
 ## Limits
