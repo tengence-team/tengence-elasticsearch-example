@@ -2,6 +2,8 @@
 
 A minimal Spring Boot 3 application that queries **Tengence Search** through the [Tengence Elasticsearch Spring Boot Starter](https://github.com/tengence-team/tengence-elasticsearch-spring-boot-starter) 1.1.0.
 
+If you use the official OpenSearch Java client instead, see the [Tengence OpenSearch example](https://github.com/tengence-team/tengence-opensearch-example).
+
 The application code uses only the official `co.elastic.clients.elasticsearch.ElasticsearchClient`. It contains no Tengence imports: switching to Tengence Search changes only the dependency and configuration.
 
 ## Run
