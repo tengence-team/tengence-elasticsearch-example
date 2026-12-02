@@ -47,10 +47,13 @@ public class DocumentSearchService {
                             .map(FieldValue::of)
                             .toList())))));
         }
-        if (request.minQuality() != null) {
-            filters.add(Query.of(q -> q.range(r -> r.untyped(u -> u
-                    .field("__tengence_quality_score")
-                    .gte(JsonData.of(request.minQuality()))))));
+        if (request.minIdLength() != null) {
+            JsonData minIdLength = JsonData.of(request.minIdLength());
+            Query minIdLengthQuery = Query.of(q -> q.script(sc -> sc
+                    .script(si -> si
+                            .source("doc['item_id'].value.length() >= params.min")
+                            .params("min", minIdLength))));
+            filters.add(minIdLengthQuery);
         }
 
         Query query = Query.of(q -> {
@@ -88,7 +91,8 @@ public class DocumentSearchService {
         }
         if (request.facets()) {
             builder.aggregations("by_item", a -> a.terms(t -> t.field("item_id").size(10)));
-            builder.aggregations("quality", a -> a.stats(s -> s.field("__tengence_quality_score")));
+            builder.aggregations("item_length", a -> a.stats(s -> s.script(si -> si
+                    .source("doc['item_id'].value.length()"))));
         }
         if (request.trackTotalHits() != null) {
             builder.trackTotalHits(t -> t.enabled(request.trackTotalHits()));
@@ -166,11 +170,11 @@ public class DocumentSearchService {
                 .size(10)));
     }
 
-    public DocumentSearchResult range(Double min, Double max) throws IOException {
+    public DocumentSearchResult range(String min, String max) throws IOException {
         return execute(SearchRequest.of(s -> s
                 .index(ElasticsearchProperties.DEFAULT_INDEX)
                 .query(q -> q.range(r -> r.untyped(u -> {
-                    u.field("__tengence_quality_score");
+                    u.field("item_id");
                     if (min != null) {
                         u.gte(JsonData.of(min));
                     }
@@ -225,15 +229,15 @@ public class DocumentSearchService {
                 .size(10)));
     }
 
-    public DocumentSearchResult filter(String documentId, Double minQuality) throws IOException {
+    public DocumentSearchResult filter(String documentId, Integer minIdLength) throws IOException {
         return execute(SearchRequest.of(s -> s
                 .index(ElasticsearchProperties.DEFAULT_INDEX)
                 .query(q -> q.bool(b -> {
                     b.filter(f -> f.term(t -> t.field("item_id").value(documentId)));
-                    if (minQuality != null) {
-                        b.filter(f -> f.range(r -> r.untyped(u -> u
-                                .field("__tengence_quality_score")
-                                .gte(JsonData.of(minQuality)))));
+                    if (minIdLength != null) {
+                        b.filter(f -> f.script(sc -> sc.script(si -> si
+                                .source("doc['item_id'].value.length() >= params.min")
+                                .params("min", JsonData.of(minIdLength)))));
                     }
                     return b;
                 }))
@@ -292,22 +296,18 @@ public class DocumentSearchService {
                         .query(inner -> inner.match(m -> m
                                 .field("title.tokens")
                                 .query(FieldValue.of(keyword))))
-                        .functions(fn -> fn.fieldValueFactor(fvf -> fvf
-                                .field("__tengence_quality_score")
-                                .factor(2.0)
-                                .modifier(co.elastic.clients.elasticsearch._types.query_dsl.FieldValueFactorModifier.None)
-                                .missing(0.0)))
+                        .functions(fn -> fn.randomScore(rs -> rs))
                         .boostMode(co.elastic.clients.elasticsearch._types.query_dsl.FunctionBoostMode.Multiply)))
                 .size(10)));
     }
 
-    public DocumentSearchResult scriptFilter(Double minQuality) throws IOException {
+    public DocumentSearchResult scriptFilter(Integer minIdLength) throws IOException {
         return execute(SearchRequest.of(s -> s
                 .index(ElasticsearchProperties.DEFAULT_INDEX)
                 .query(q -> q.script(sc -> sc
                         .script(si -> si
-                                .source("doc['__tengence_quality_score'].value > params.min")
-                                .params("min", JsonData.of(minQuality)))))
+                                .source("doc['item_id'].value.length() >= params.min")
+                                .params("min", JsonData.of(minIdLength)))))
                 .size(10)));
     }
 
@@ -360,7 +360,8 @@ public class DocumentSearchService {
                         .field("title.tokens")
                         .query(FieldValue.of(keyword))))
                 .aggregations("by_item", a -> a.terms(t -> t.field("item_id").size(10)))
-                .aggregations("quality", a -> a.stats(st -> st.field("__tengence_quality_score")))
+                .aggregations("item_length", a -> a.stats(st -> st.script(si -> si
+                        .source("doc['item_id'].value.length()"))))
                 .size(0)));
     }
 
@@ -443,14 +444,14 @@ public class DocumentSearchService {
                     .map(b -> Map.of("key", fieldValue(b.key()), "count", b.docCount()))
                     .toList());
         }
-        Aggregate quality = response.aggregations().get("quality");
-        if (quality != null && quality.isStats()) {
-            facets.put("quality", Map.of(
-                    "count", quality.stats().count(),
-                    "min", quality.stats().min(),
-                    "max", quality.stats().max(),
-                    "avg", quality.stats().avg(),
-                    "sum", quality.stats().sum()));
+        Aggregate itemLength = response.aggregations().get("item_length");
+        if (itemLength != null && itemLength.isStats()) {
+            facets.put("item_length", Map.of(
+                    "count", itemLength.stats().count(),
+                    "min", itemLength.stats().min(),
+                    "max", itemLength.stats().max(),
+                    "avg", itemLength.stats().avg(),
+                    "sum", itemLength.stats().sum()));
         }
 
         return new DocumentSearchResult(
