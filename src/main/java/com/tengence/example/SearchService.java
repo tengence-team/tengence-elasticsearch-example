@@ -34,7 +34,7 @@ public class SearchService {
         SearchRequest request = SearchRequest.of(search -> search
                 .index(INDEX)
                 .query(query -> query.match(match -> match
-                        .field("title.tokens")
+                        .field("title")
                         .query(FieldValue.of(keyword))))
                 .from(0)
                 .size(10));
@@ -58,7 +58,7 @@ public class SearchService {
         CountRequest request = CountRequest.of(count -> count
                 .index(INDEX)
                 .query(query -> query.match(match -> match
-                        .field("title.tokens")
+                        .field("title")
                         .query(FieldValue.of(keyword)))));
 
         CountResponse response = client.count(request);
